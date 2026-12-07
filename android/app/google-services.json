@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "805420076360",
+    "project_id": "cs310-group19",
+    "storage_bucket": "cs310-group19.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:805420076360:android:ac6c7b9ed01c578eabb77d",
+        "android_client_info": {
+          "package_name": "edu.sabanciuniv.group19.studyflow"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCzX8vZDh3kqhYNMRCBVHo5S4BYmYGrPFo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
