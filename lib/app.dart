@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import 'app_routes.dart';
+import 'providers/auth_provider.dart';
+import 'screens/auth/auth_gate.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/signup_screen.dart';
-import 'screens/auth/welcome_screen.dart';
 import 'screens/settings/settings_screen.dart';
-import 'screens/shell/main_shell.dart';
+import 'services/auth_service.dart';
 import 'theme/app_theme.dart';
 
 class StudyFlowApp extends StatelessWidget {
@@ -13,18 +15,21 @@ class StudyFlowApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'StudyFlow',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      initialRoute: AppRoutes.welcome,
-      routes: {
-        AppRoutes.welcome: (context) => const WelcomeScreen(),
-        AppRoutes.login: (context) => const LoginScreen(),
-        AppRoutes.signup: (context) => const SignupScreen(),
-        AppRoutes.main: (context) => const MainShell(),
-        AppRoutes.settings: (context) => const SettingsScreen(),
-      },
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AppAuthProvider(AuthService())),
+      ],
+      child: MaterialApp(
+        title: 'StudyFlow',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        home: const AuthGate(),
+        routes: {
+          AppRoutes.login: (context) => const LoginScreen(),
+          AppRoutes.signup: (context) => const SignupScreen(),
+          AppRoutes.settings: (context) => const SettingsScreen(),
+        },
+      ),
     );
   }
 }

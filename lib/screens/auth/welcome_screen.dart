@@ -56,7 +56,7 @@ class WelcomeScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       const Text(
-                        'Works offline. Your data stays on this device.',
+                        'Your courses, tasks and study sessions are saved to your account.',
                         style: AppTextStyles.caption,
                         textAlign: TextAlign.center,
                       ),

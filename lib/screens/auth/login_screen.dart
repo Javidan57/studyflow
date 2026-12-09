@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../app_routes.dart';
+import '../../providers/auth_provider.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_buttons.dart';
+import 'auth_error_banner.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -19,6 +22,8 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _isPasswordHidden = true;
+  bool _isSubmitting = false;
+  String? _authError;
 
   @override
   void dispose() {
@@ -27,15 +32,27 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _logIn() {
+  Future<void> _logIn() async {
     if (!_formKey.currentState!.validate()) {
       return;
     }
-    Navigator.pushNamedAndRemoveUntil(
-      context,
-      AppRoutes.main,
-      (route) => false,
-    );
+    setState(() {
+      _isSubmitting = true;
+      _authError = null;
+    });
+    final error = await context.read<AppAuthProvider>().signIn(
+          email: _emailController.text.trim(),
+          password: _passwordController.text,
+        );
+    if (!mounted) return;
+    if (error != null) {
+      setState(() {
+        _isSubmitting = false;
+        _authError = error;
+      });
+      return;
+    }
+    Navigator.popUntil(context, (route) => route.isFirst);
   }
 
   @override
@@ -95,7 +112,14 @@ class _LoginScreenState extends State<LoginScreen> {
                   validator: Validators.password,
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                PrimaryButton(label: 'Log in', onPressed: _logIn),
+                if (_authError != null) ...[
+                  AuthErrorBanner(message: _authError!),
+                  const SizedBox(height: AppSpacing.md),
+                ],
+                PrimaryButton(
+                  label: _isSubmitting ? 'Logging in...' : 'Log in',
+                  onPressed: _isSubmitting ? null : _logIn,
+                ),
                 const SizedBox(height: AppSpacing.sm),
                 Wrap(
                   alignment: WrapAlignment.center,

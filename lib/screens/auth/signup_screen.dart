@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../app_routes.dart';
-import '../../data/app_settings.dart';
+import '../../providers/auth_provider.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_dialogs.dart';
+import 'auth_error_banner.dart';
 
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
@@ -22,6 +24,8 @@ class _SignupScreenState extends State<SignupScreen> {
   String _name = '';
   String _email = '';
   bool _isPasswordHidden = true;
+  bool _isSubmitting = false;
+  String? _authError;
 
   @override
   void dispose() {
@@ -34,20 +38,30 @@ class _SignupScreenState extends State<SignupScreen> {
       return;
     }
     _formKey.currentState!.save();
-    AppSettings.userName = _name.split(' ').first;
-    AppSettings.email = _email;
-
+    setState(() {
+      _isSubmitting = true;
+      _authError = null;
+    });
+    final error = await context.read<AppAuthProvider>().signUp(
+          name: _name,
+          email: _email,
+          password: _passwordController.text,
+        );
+    if (!mounted) return;
+    if (error != null) {
+      setState(() {
+        _isSubmitting = false;
+        _authError = error;
+      });
+      return;
+    }
     await AppDialogs.success(
       context,
       title: 'Account created',
       message: 'Welcome to StudyFlow, $_name!',
     );
     if (!mounted) return;
-    Navigator.pushNamedAndRemoveUntil(
-      context,
-      AppRoutes.main,
-      (route) => false,
-    );
+    Navigator.popUntil(context, (route) => route.isFirst);
   }
 
   Widget _visibilityButton() {
@@ -123,9 +137,13 @@ class _SignupScreenState extends State<SignupScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
+                if (_authError != null) ...[
+                  AuthErrorBanner(message: _authError!),
+                  const SizedBox(height: AppSpacing.md),
+                ],
                 PrimaryButton(
-                  label: 'Create account',
-                  onPressed: _createAccount,
+                  label: _isSubmitting ? 'Creating account...' : 'Create account',
+                  onPressed: _isSubmitting ? null : _createAccount,
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Wrap(

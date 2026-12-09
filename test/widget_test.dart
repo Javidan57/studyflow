@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studyflow/app.dart';
+import 'package:studyflow/screens/auth/login_screen.dart';
+import 'package:studyflow/screens/auth/welcome_screen.dart';
 
 void main() {
   testWidgets('Welcome screen shows the app name and actions', (tester) async {
-    await tester.pumpWidget(const StudyFlowApp());
+    await tester.pumpWidget(const MaterialApp(home: WelcomeScreen()));
 
     expect(find.text('StudyFlow'), findsOneWidget);
     expect(find.text('Log in'), findsOneWidget);
@@ -12,9 +13,7 @@ void main() {
   });
 
   testWidgets('Login shows inline errors for empty fields', (tester) async {
-    await tester.pumpWidget(const StudyFlowApp());
-    await tester.tap(find.text('Log in'));
-    await tester.pumpAndSettle();
+    await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
 
     await tester.tap(find.widgetWithText(ElevatedButton, 'Log in'));
     await tester.pump();
