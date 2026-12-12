@@ -3,11 +3,13 @@ import 'package:provider/provider.dart';
 
 import 'app_routes.dart';
 import 'providers/auth_provider.dart';
+import 'providers/course_provider.dart';
 import 'screens/auth/auth_gate.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/signup_screen.dart';
 import 'screens/settings/settings_screen.dart';
 import 'services/auth_service.dart';
+import 'services/course_service.dart';
 import 'theme/app_theme.dart';
 
 class StudyFlowApp extends StatelessWidget {
@@ -18,6 +20,10 @@ class StudyFlowApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => AppAuthProvider(AuthService())),
+        ChangeNotifierProxyProvider<AppAuthProvider, CourseProvider>(
+          create: (_) => CourseProvider(CourseService()),
+          update: (_, auth, courses) => courses!..updateUser(auth.uid),
+        ),
       ],
       child: MaterialApp(
         title: 'StudyFlow',
