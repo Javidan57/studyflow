@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../../data/course_data.dart';
-import '../../data/task_data.dart';
 import '../../models/task.dart';
+import '../../providers/course_provider.dart';
+import '../../providers/task_provider.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_constants.dart';
 import '../../utils/date_formatter.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_buttons.dart';
@@ -23,8 +25,6 @@ class TaskFormScreen extends StatefulWidget {
 }
 
 class _TaskFormScreenState extends State<TaskFormScreen> {
-  static const List<String> _priorities = ['Low', 'Medium', 'High'];
-
   final _formKey = GlobalKey<FormState>();
   final _dateController = TextEditingController();
 
@@ -34,6 +34,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
   DateTime? _dueDate;
   String _priority = 'Medium';
   bool _remindDayBefore = true;
+  bool _isSaving = false;
 
   bool get _isEditing => widget.task != null;
 
@@ -47,8 +48,11 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
       _priority = task.priority;
       _remindDayBefore = task.remindDayBefore;
       _dateController.text = DateFormatter.fullDate(task.dueDate);
-    } else if (CourseData.findById(widget.initialCourseId) != null) {
-      _courseId = widget.initialCourseId;
+    } else {
+      final courses = context.read<CourseProvider>();
+      if (courses.findById(widget.initialCourseId) != null) {
+        _courseId = widget.initialCourseId;
+      }
     }
   }
 
@@ -83,7 +87,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
     _formKey.currentState!.save();
 
     final task = Task(
-      id: widget.task?.id ?? TaskData.newId(),
+      id: widget.task?.id ?? '',
       title: _title,
       courseId: _courseId!,
       dueDate: _dueDate!,
@@ -92,9 +96,28 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
       isDone: widget.task?.isDone ?? false,
       remindDayBefore: _remindDayBefore,
     );
-    TaskData.replace(task);
+    final taskProvider = context.read<TaskProvider>();
+    final courseCode =
+        context.read<CourseProvider>().findById(task.courseId)?.code ?? '';
 
-    final courseCode = CourseData.findById(task.courseId)?.code ?? '';
+    setState(() {
+      _isSaving = true;
+    });
+    try {
+      if (_isEditing) {
+        await taskProvider.updateTask(task);
+      } else {
+        await taskProvider.addTask(task);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isSaving = false;
+      });
+      AppDialogs.snack(context, 'Could not save the task. Try again.');
+      return;
+    }
+    if (!mounted) return;
     await AppDialogs.success(
       context,
       title: _isEditing ? 'Task updated' : 'Task saved',
@@ -106,6 +129,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final courses = context.watch<CourseProvider>().courses;
     return Scaffold(
       appBar: AppBar(title: Text(_isEditing ? 'Edit task' : 'New task')),
       body: SafeArea(
@@ -133,7 +157,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                   icon: Icons.menu_book_outlined,
                   initialValue: _courseId,
                   options: [
-                    for (final course in CourseData.courses)
+                    for (final course in courses)
                       DropdownOption(
                         value: course.id,
                         label: '${course.code} · ${course.name}',
@@ -161,7 +185,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                 const SizedBox(height: AppSpacing.sm),
                 SegmentedButton<String>(
                   segments: [
-                    for (final priority in _priorities)
+                    for (final priority in AppConstants.priorities)
                       ButtonSegment<String>(
                         value: priority,
                         label: Text(priority),
@@ -200,8 +224,10 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                 ),
                 const SizedBox(height: AppSpacing.md),
                 PrimaryButton(
-                  label: _isEditing ? 'Save changes' : 'Save task',
-                  onPressed: _save,
+                  label: _isSaving
+                      ? 'Saving...'
+                      : (_isEditing ? 'Save changes' : 'Save task'),
+                  onPressed: _isSaving ? null : _save,
                 ),
               ],
             ),
