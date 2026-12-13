@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../data/course_data.dart';
 import '../models/task.dart';
+import '../providers/course_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
@@ -25,6 +26,7 @@ class TaskCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final course = context.watch<CourseProvider>().findById(task.courseId);
     final overdue = !task.isDone && DateFormatter.daysFromToday(task.dueDate) < 0;
     return Card(
       margin: EdgeInsets.zero,
@@ -64,7 +66,7 @@ class TaskCard extends StatelessWidget {
                       runSpacing: AppSpacing.xs,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        CourseChip(course: CourseData.findById(task.courseId)),
+                        CourseChip(course: course),
                         Text(
                           task.isDone
                               ? 'Completed'
