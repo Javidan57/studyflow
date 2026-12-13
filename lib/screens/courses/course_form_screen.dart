@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../../data/course_data.dart';
 import '../../models/course.dart';
+import '../../providers/course_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
@@ -25,6 +26,7 @@ class _CourseFormScreenState extends State<CourseFormScreen> {
   final _codeController = TextEditingController();
   final _nameController = TextEditingController();
   late Color _color;
+  bool _isSaving = false;
 
   bool get _isEditing => widget.course != null;
 
@@ -48,9 +50,9 @@ class _CourseFormScreenState extends State<CourseFormScreen> {
     final error = Validators.maxLength(value, 'Course code', 10);
     if (error != null) return error;
     final code = value!.trim().toUpperCase();
-    final taken = CourseData.courses.any(
-      (course) => course.code == code && course.id != widget.course?.id,
-    );
+    final taken = context
+        .read<CourseProvider>()
+        .codeExists(code, exceptId: widget.course?.id);
     return taken ? '$code already exists' : null;
   }
 
@@ -59,18 +61,30 @@ class _CourseFormScreenState extends State<CourseFormScreen> {
       return;
     }
     final course = Course(
-      id: widget.course?.id ?? CourseData.newId(),
+      id: widget.course?.id ?? '',
       code: _codeController.text.trim().toUpperCase(),
       name: _nameController.text.trim(),
       color: _color,
     );
-    final index = CourseData.courses.indexWhere((c) => c.id == course.id);
-    if (index == -1) {
-      CourseData.courses.add(course);
-    } else {
-      CourseData.courses[index] = course;
+    final courseProvider = context.read<CourseProvider>();
+    setState(() {
+      _isSaving = true;
+    });
+    try {
+      if (_isEditing) {
+        await courseProvider.updateCourse(course);
+      } else {
+        await courseProvider.addCourse(course);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isSaving = false;
+      });
+      AppDialogs.snack(context, 'Could not save the course. Try again.');
+      return;
     }
-
+    if (!mounted) return;
     await AppDialogs.success(
       context,
       title: _isEditing ? 'Course updated' : 'Course added',
@@ -159,8 +173,10 @@ class _CourseFormScreenState extends State<CourseFormScreen> {
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 PrimaryButton(
-                  label: _isEditing ? 'Save changes' : 'Save course',
-                  onPressed: _save,
+                  label: _isSaving
+                      ? 'Saving...'
+                      : (_isEditing ? 'Save changes' : 'Save course'),
+                  onPressed: _isSaving ? null : _save,
                 ),
               ],
             ),
