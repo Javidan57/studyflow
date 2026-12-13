@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../../app_routes.dart';
-import '../../data/app_settings.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/settings_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../../utils/app_constants.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_dialogs.dart';
 
@@ -24,15 +26,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
       confirmLabel: 'Log out',
     );
     if (!confirmed || !mounted) return;
-    Navigator.pushNamedAndRemoveUntil(
-      context,
-      AppRoutes.welcome,
-      (route) => false,
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    await context.read<AppAuthProvider>().signOut();
+    navigator.popUntil((route) => route.isFirst);
+    messenger.showSnackBar(
+      const SnackBar(content: Text('You have been logged out.')),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final settings = context.watch<SettingsProvider>();
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
@@ -41,41 +46,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const _ProfileCard(),
           const SizedBox(height: AppSpacing.lg),
           const Text('FOCUS TIMER', style: AppTextStyles.label),
+          const Text(
+            'Saved on this device and restored when you reopen the app.',
+            style: AppTextStyles.caption,
+          ),
           _MinutesSlider(
             label: 'Focus length',
-            value: AppSettings.focusMinutes,
+            value: settings.focusMinutes,
             min: 5,
             max: 60,
             divisions: 11,
-            onChanged: (value) {
-              setState(() {
-                AppSettings.focusMinutes = value;
-              });
-            },
+            onChanged: settings.setFocusMinutes,
           ),
           _MinutesSlider(
             label: 'Short break',
-            value: AppSettings.shortBreakMinutes,
+            value: settings.shortBreakMinutes,
             min: 1,
             max: 15,
             divisions: 14,
-            onChanged: (value) {
-              setState(() {
-                AppSettings.shortBreakMinutes = value;
-              });
-            },
+            onChanged: settings.setShortBreakMinutes,
           ),
           _MinutesSlider(
             label: 'Long break',
-            value: AppSettings.longBreakMinutes,
+            value: settings.longBreakMinutes,
             min: 5,
             max: 30,
             divisions: 5,
-            onChanged: (value) {
-              setState(() {
-                AppSettings.longBreakMinutes = value;
-              });
-            },
+            onChanged: settings.setLongBreakMinutes,
           ),
           const SizedBox(height: AppSpacing.md),
           const Text('NOTIFICATIONS', style: AppTextStyles.label),
@@ -83,23 +80,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
             contentPadding: EdgeInsets.zero,
             title: const Text('Deadline reminders'),
             subtitle: const Text('One day before a task is due'),
-            value: AppSettings.deadlineReminders,
-            onChanged: (value) {
-              setState(() {
-                AppSettings.deadlineReminders = value;
-              });
-            },
+            value: settings.deadlineReminders,
+            onChanged: settings.setDeadlineReminders,
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Timer end alert'),
             subtitle: const Text('When a focus session or break ends'),
-            value: AppSettings.timerAlerts,
-            onChanged: (value) {
-              setState(() {
-                AppSettings.timerAlerts = value;
-              });
-            },
+            value: settings.timerAlerts,
+            onChanged: settings.setTimerAlerts,
           ),
           const SizedBox(height: AppSpacing.lg),
           SecondaryButton(
@@ -119,6 +108,7 @@ class _ProfileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AppAuthProvider>();
     return Container(
       padding: AppSpacing.cardPadding,
       decoration: BoxDecoration(
@@ -130,7 +120,7 @@ class _ProfileCard extends StatelessWidget {
         children: [
           ClipOval(
             child: Image.network(
-              AppSettings.avatarUrl,
+              AppConstants.avatarUrl,
               width: 64,
               height: 64,
               fit: BoxFit.cover,
@@ -150,13 +140,13 @@ class _ProfileCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  AppSettings.userName,
+                  auth.fullName,
                   style: AppTextStyles.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
-                  AppSettings.email,
+                  auth.email,
                   style: AppTextStyles.bodyMuted,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
