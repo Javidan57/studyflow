@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../../data/course_data.dart';
-import '../../data/task_data.dart';
+import '../../models/course.dart';
 import '../../models/task.dart';
+import '../../providers/course_provider.dart';
+import '../../providers/task_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/state_views.dart';
 import '../../widgets/task_card.dart';
 import 'task_detail_screen.dart';
 import 'task_form_screen.dart';
@@ -27,40 +30,50 @@ class _TasksScreenState extends State<TasksScreen> {
   String _status = 'Pending';
   String? _courseId;
 
-  List<Task> get _visibleTasks {
-    final filtered = TaskData.tasks.where((task) {
+  List<Task> _visibleTasks(List<Task> tasks) {
+    return tasks.where((task) {
       final statusMatches = _status == 'All' ||
           (_status == 'Pending' && !task.isDone) ||
           (_status == 'Completed' && task.isDone);
       final courseMatches = _courseId == null || task.courseId == _courseId;
       return statusMatches && courseMatches;
     }).toList();
-    return TaskData.sortedByDueDate(filtered);
   }
 
-  Future<void> _addTask() async {
-    if (CourseData.courses.isEmpty) {
+  void _addTask() {
+    if (context.read<CourseProvider>().courses.isEmpty) {
       AppDialogs.snack(context, 'Add a course before creating tasks.');
       widget.onSelectTab(3);
       return;
     }
-    await Navigator.push(
+    Navigator.push(
       context,
       MaterialPageRoute<void>(builder: (context) => const TaskFormScreen()),
     );
-    if (!mounted) return;
-    setState(() {});
   }
 
-  Future<void> _openTask(Task task) async {
-    await Navigator.push(
+  void _openTask(Task task) {
+    Navigator.push(
       context,
       MaterialPageRoute<void>(
         builder: (context) => TaskDetailScreen(task: task),
       ),
     );
-    if (!mounted) return;
-    setState(() {});
+  }
+
+  Future<void> _toggleDone(Task task, bool? value) async {
+    final isDone = value ?? false;
+    try {
+      await context.read<TaskProvider>().setDone(task, isDone);
+      if (!mounted) return;
+      AppDialogs.snack(
+        context,
+        isDone ? 'Marked as completed' : 'Marked as pending',
+      );
+    } catch (_) {
+      if (!mounted) return;
+      AppDialogs.snack(context, 'Could not update the task. Try again.');
+    }
   }
 
   Future<void> _deleteTask(Task task) async {
@@ -70,18 +83,67 @@ class _TasksScreenState extends State<TasksScreen> {
       message: '"${task.title}" will be removed. This cannot be undone.',
     );
     if (!confirmed || !mounted) return;
-    setState(() {
-      TaskData.tasks.removeWhere((item) => item.id == task.id);
-    });
-    AppDialogs.snack(context, 'Task deleted');
+    try {
+      await context.read<TaskProvider>().deleteTask(task);
+      if (!mounted) return;
+      AppDialogs.snack(context, 'Task deleted');
+    } catch (_) {
+      if (!mounted) return;
+      AppDialogs.snack(context, 'Could not delete the task. Try again.');
+    }
+  }
+
+  Widget _buildList(TaskProvider taskProvider, List<Task> tasks) {
+    if (taskProvider.isLoading) {
+      return const LoadingView(message: 'Loading your tasks...');
+    }
+    if (taskProvider.error != null) {
+      return ErrorView(
+        message: taskProvider.error!,
+        onRetry: taskProvider.retry,
+      );
+    }
+    if (tasks.isEmpty) {
+      return SingleChildScrollView(
+        child: EmptyState(
+          icon: Icons.task_alt,
+          message: _status == 'Completed'
+              ? 'No completed tasks yet.'
+              : 'No tasks here. Tap + to add one.',
+        ),
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        88,
+      ),
+      itemCount: tasks.length,
+      separatorBuilder: (context, index) =>
+          const SizedBox(height: AppSpacing.sm),
+      itemBuilder: (context, index) {
+        final task = tasks[index];
+        return TaskCard(
+          key: ValueKey(task.id),
+          task: task,
+          onTap: () => _openTask(task),
+          onToggleDone: (value) => _toggleDone(task, value),
+          onDelete: () => _deleteTask(task),
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_courseId != null && CourseData.findById(_courseId) == null) {
+    final taskProvider = context.watch<TaskProvider>();
+    final List<Course> courses = context.watch<CourseProvider>().courses;
+    if (_courseId != null && !courses.any((c) => c.id == _courseId)) {
       _courseId = null;
     }
-    final tasks = _visibleTasks;
+    final tasks = _visibleTasks(taskProvider.tasks);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Tasks')),
@@ -137,7 +199,7 @@ class _TasksScreenState extends State<TasksScreen> {
                           value: null,
                           child: Text('All courses'),
                         ),
-                        for (final course in CourseData.courses)
+                        for (final course in courses)
                           DropdownMenuItem<String?>(
                             value: course.id,
                             child: Text(
@@ -163,42 +225,7 @@ class _TasksScreenState extends State<TasksScreen> {
               ],
             ),
           ),
-          Expanded(
-            child: tasks.isEmpty
-                ? SingleChildScrollView(
-                    child: EmptyState(
-                      icon: Icons.task_alt,
-                      message: _status == 'Completed'
-                          ? 'No completed tasks yet.'
-                          : 'No tasks here. Tap + to add one.',
-                    ),
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      AppSpacing.sm,
-                      AppSpacing.md,
-                      88,
-                    ),
-                    itemCount: tasks.length,
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(height: AppSpacing.sm),
-                    itemBuilder: (context, index) {
-                      final task = tasks[index];
-                      return TaskCard(
-                        key: ValueKey(task.id),
-                        task: task,
-                        onTap: () => _openTask(task),
-                        onToggleDone: (value) {
-                          setState(() {
-                            task.isDone = value ?? false;
-                          });
-                        },
-                        onDelete: () => _deleteTask(task),
-                      );
-                    },
-                  ),
-          ),
+          Expanded(child: _buildList(taskProvider, tasks)),
         ],
       ),
     );
