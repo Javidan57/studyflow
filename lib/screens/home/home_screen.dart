@@ -1,18 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../app_routes.dart';
-import '../../data/app_settings.dart';
-import '../../data/session_data.dart';
-import '../../data/task_data.dart';
 import '../../models/task.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/session_provider.dart';
+import '../../providers/task_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../../utils/app_constants.dart';
 import '../../utils/date_formatter.dart';
 import '../../widgets/app_buttons.dart';
+import '../../widgets/app_dialogs.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/section_header.dart';
 import '../../widgets/stat_tile.dart';
+import '../../widgets/state_views.dart';
 import '../../widgets/task_card.dart';
 import '../tasks/task_detail_screen.dart';
 
@@ -33,30 +37,40 @@ class _HomeScreenState extends State<HomeScreen> {
     return 'Good evening';
   }
 
-  Future<void> _openTask(Task task) async {
-    await Navigator.push(
+  void _openTask(Task task) {
+    Navigator.push(
       context,
       MaterialPageRoute<void>(
         builder: (context) => TaskDetailScreen(task: task),
       ),
     );
-    if (!mounted) return;
-    setState(() {});
   }
 
-  Future<void> _openSettings() async {
-    await Navigator.pushNamed(context, AppRoutes.settings);
-    if (!mounted) return;
-    setState(() {});
+  Future<void> _toggleDone(Task task, bool? value) async {
+    final isDone = value ?? false;
+    try {
+      await context.read<TaskProvider>().setDone(task, isDone);
+      if (!mounted) return;
+      AppDialogs.snack(
+        context,
+        isDone ? 'Marked as completed' : 'Marked as pending',
+      );
+    } catch (_) {
+      if (!mounted) return;
+      AppDialogs.snack(context, 'Could not update the task. Try again.');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final pending = TaskData.pending;
+    final auth = context.watch<AppAuthProvider>();
+    final taskProvider = context.watch<TaskProvider>();
+    final sessionProvider = context.watch<SessionProvider>();
+    final pending = taskProvider.pending;
     final dueToday =
         pending.where((task) => DateFormatter.daysFromToday(task.dueDate) == 0);
     final upcoming = pending.take(3).toList();
-    final focusedToday = SessionData.minutesOn(DateTime.now());
+    final focusedToday = sessionProvider.minutesOn(DateTime.now());
 
     return Scaffold(
       appBar: AppBar(
@@ -65,7 +79,7 @@ class _HomeScreenState extends State<HomeScreen> {
           IconButton(
             tooltip: 'Settings',
             icon: const Icon(Icons.settings_outlined),
-            onPressed: _openSettings,
+            onPressed: () => Navigator.pushNamed(context, AppRoutes.settings),
           ),
         ],
       ),
@@ -73,7 +87,7 @@ class _HomeScreenState extends State<HomeScreen> {
         padding: AppSpacing.screenPadding,
         children: [
           Text(
-            '$_greeting, ${AppSettings.userName}',
+            '$_greeting, ${auth.firstName}',
             style: AppTextStyles.heading,
           ),
           Text(
@@ -123,7 +137,14 @@ class _HomeScreenState extends State<HomeScreen> {
             onAction: () => widget.onSelectTab(1),
           ),
           const SizedBox(height: AppSpacing.sm),
-          if (upcoming.isEmpty)
+          if (taskProvider.isLoading)
+            const LoadingView(message: 'Loading your tasks...')
+          else if (taskProvider.error != null)
+            ErrorView(
+              message: taskProvider.error!,
+              onRetry: taskProvider.retry,
+            )
+          else if (upcoming.isEmpty)
             const EmptyState(
               icon: Icons.celebration_outlined,
               message: 'No pending tasks. Enjoy the free time!',
@@ -133,13 +154,10 @@ class _HomeScreenState extends State<HomeScreen> {
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                 child: TaskCard(
+                  key: ValueKey(task.id),
                   task: task,
                   onTap: () => _openTask(task),
-                  onToggleDone: (value) {
-                    setState(() {
-                      task.isDone = value ?? false;
-                    });
-                  },
+                  onToggleDone: (value) => _toggleDone(task, value),
                 ),
               ),
         ],
@@ -161,7 +179,7 @@ class _BannerCard extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             Image.network(
-              AppSettings.bannerUrl,
+              AppConstants.bannerUrl,
               fit: BoxFit.cover,
               loadingBuilder: (context, child, progress) {
                 if (progress == null) return child;
