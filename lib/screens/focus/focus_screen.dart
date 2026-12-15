@@ -1,17 +1,19 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../app_routes.dart';
-import '../../data/app_settings.dart';
-import '../../data/course_data.dart';
-import '../../data/session_data.dart';
-import '../../data/task_data.dart';
 import '../../models/study_session.dart';
 import '../../models/task.dart';
+import '../../providers/course_provider.dart';
+import '../../providers/session_provider.dart';
+import '../../providers/settings_provider.dart';
+import '../../providers/task_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../../utils/app_constants.dart';
 import '../../utils/date_formatter.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/course_chip.dart';
@@ -50,16 +52,18 @@ class _FocusScreenState extends State<FocusScreen> {
 
   bool get _isRunning => _timer != null;
 
-  int get _totalSeconds {
-    if (_mode == 'Short break') return AppSettings.shortBreakMinutes * 60;
-    if (_mode == 'Long break') return AppSettings.longBreakMinutes * 60;
-    return AppSettings.focusMinutes * 60;
+  int _totalSeconds(SettingsProvider settings) {
+    if (_mode == 'Short break') return settings.shortBreakMinutes * 60;
+    if (_mode == 'Long break') return settings.longBreakMinutes * 60;
+    return settings.focusMinutes * 60;
   }
 
-  int get _remaining => _secondsLeft ?? _totalSeconds;
+  int _remaining(SettingsProvider settings) {
+    return _secondsLeft ?? _totalSeconds(settings);
+  }
 
   void _start() {
-    _secondsLeft ??= _totalSeconds;
+    _secondsLeft ??= _totalSeconds(context.read<SettingsProvider>());
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
     setState(() {});
   }
@@ -90,11 +94,12 @@ class _FocusScreenState extends State<FocusScreen> {
 
   void _tick() {
     if (!mounted) return;
-    if (_remaining <= 1) {
+    final remaining = _remaining(context.read<SettingsProvider>());
+    if (remaining <= 1) {
       _finish();
     } else {
       setState(() {
-        _secondsLeft = _remaining - 1;
+        _secondsLeft = remaining - 1;
       });
     }
   }
@@ -113,24 +118,33 @@ class _FocusScreenState extends State<FocusScreen> {
       return;
     }
 
-    final task = _linkedTaskId == null ? null : TaskData.findById(_linkedTaskId!);
-    final course = CourseData.findById(task?.courseId);
-    final minutes = AppSettings.focusMinutes;
-    SessionData.add(
-      StudySession(
-        id: SessionData.newId(),
-        minutes: minutes,
-        date: DateTime.now(),
-        courseId: task?.courseId,
-        taskId: task?.id,
-        taskTitle: task?.title,
-      ),
-    );
+    final taskId = _linkedTaskId;
+    final task =
+        taskId == null ? null : context.read<TaskProvider>().findById(taskId);
+    final course = context.read<CourseProvider>().findById(task?.courseId);
+    final minutes = context.read<SettingsProvider>().focusMinutes;
+    try {
+      await context.read<SessionProvider>().addSession(
+            StudySession(
+              id: '',
+              minutes: minutes,
+              date: DateTime.now(),
+              courseId: task?.courseId,
+              taskId: task?.id,
+              taskTitle: task?.title,
+            ),
+          );
+    } catch (_) {
+      if (!mounted) return;
+      AppDialogs.snack(context, 'Could not save this session. Try again.');
+      return;
+    }
+    if (!mounted) return;
     setState(() {
       _completedFocus++;
     });
 
-    final nextBreak = _completedFocus % AppSettings.sessionsPerRound == 0
+    final nextBreak = _completedFocus % AppConstants.sessionsPerRound == 0
         ? 'Long break'
         : 'Short break';
     final choice = await showDialog<String>(
@@ -181,26 +195,34 @@ class _FocusScreenState extends State<FocusScreen> {
     }
   }
 
-  Future<void> _openSettings() async {
-    await Navigator.pushNamed(context, AppRoutes.settings);
-    if (!mounted) return;
-    setState(() {});
+  void _openSettings() {
+    Navigator.pushNamed(context, AppRoutes.settings);
   }
 
   @override
   Widget build(BuildContext context) {
-    final pendingTasks = TaskData.pending;
-    if (_linkedTaskId != null &&
+    final settings = context.watch<SettingsProvider>();
+    final taskProvider = context.watch<TaskProvider>();
+    final pendingTasks = taskProvider.pending;
+    if (!taskProvider.isLoading &&
+        _linkedTaskId != null &&
         !pendingTasks.any((task) => task.id == _linkedTaskId)) {
       _linkedTaskId = null;
     }
+    final linkedId = _linkedTaskId;
     final linkedTask =
-        _linkedTaskId == null ? null : TaskData.findById(_linkedTaskId!);
+        linkedId == null ? null : taskProvider.findById(linkedId);
+    final linkedCourse =
+        context.watch<CourseProvider>().findById(linkedTask?.courseId);
+    final dropdownValue =
+        pendingTasks.any((task) => task.id == linkedId) ? linkedId : null;
     final progress = _secondsLeft == null
         ? 0.0
-        : (1 - _remaining / _totalSeconds).clamp(0.0, 1.0).toDouble();
+        : (1 - _remaining(settings) / _totalSeconds(settings))
+            .clamp(0.0, 1.0)
+            .toDouble();
     final sessionNumber =
-        (_completedFocus % AppSettings.sessionsPerRound) + 1;
+        (_completedFocus % AppConstants.sessionsPerRound) + 1;
 
     return Scaffold(
       appBar: AppBar(
@@ -239,7 +261,7 @@ class _FocusScreenState extends State<FocusScreen> {
                 ),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String?>(
-                    value: _linkedTaskId,
+                    value: dropdownValue,
                     isExpanded: true,
                     icon: const Icon(Icons.link),
                     items: [
@@ -267,6 +289,26 @@ class _FocusScreenState extends State<FocusScreen> {
                   ),
                 ),
               ),
+              if (taskProvider.error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.xs),
+                  child: Text(
+                    'Could not load your tasks. You can still focus without '
+                    'linking one.',
+                    style: AppTextStyles.caption.copyWith(
+                      color: AppColors.danger,
+                    ),
+                  ),
+                )
+              else if (!taskProvider.isLoading && pendingTasks.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(top: AppSpacing.xs),
+                  child: Text(
+                    'No pending tasks to link. Sessions are saved as general '
+                    'study.',
+                    style: AppTextStyles.caption,
+                  ),
+                ),
               const SizedBox(height: AppSpacing.lg),
               LayoutBuilder(
                 builder: (context, constraints) {
@@ -294,14 +336,14 @@ class _FocusScreenState extends State<FocusScreen> {
                                   FittedBox(
                                     fit: BoxFit.scaleDown,
                                     child: Text(
-                                      DateFormatter.clock(_remaining),
+                                      DateFormatter.clock(_remaining(settings)),
                                       style: AppTextStyles.timer,
                                     ),
                                   ),
                                   Text(
                                     _mode == 'Focus'
                                         ? 'Session $sessionNumber of '
-                                            '${AppSettings.sessionsPerRound}'
+                                            '${AppConstants.sessionsPerRound}'
                                         : _mode,
                                     style: AppTextStyles.caption,
                                   ),
@@ -317,9 +359,7 @@ class _FocusScreenState extends State<FocusScreen> {
               ),
               const SizedBox(height: AppSpacing.md),
               Center(
-                child: CourseChip(
-                  course: CourseData.findById(linkedTask?.courseId),
-                ),
+                child: CourseChip(course: linkedCourse),
               ),
               const SizedBox(height: AppSpacing.lg),
               Row(
@@ -344,9 +384,9 @@ class _FocusScreenState extends State<FocusScreen> {
               ),
               const SizedBox(height: AppSpacing.lg),
               Text(
-                'Focus ${AppSettings.focusMinutes} min · '
-                'short break ${AppSettings.shortBreakMinutes} min · '
-                'long break ${AppSettings.longBreakMinutes} min',
+                'Focus ${settings.focusMinutes} min · '
+                'short break ${settings.shortBreakMinutes} min · '
+                'long break ${settings.longBreakMinutes} min',
                 style: AppTextStyles.caption,
                 textAlign: TextAlign.center,
               ),
