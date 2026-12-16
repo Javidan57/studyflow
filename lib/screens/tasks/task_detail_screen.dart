@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../../data/course_data.dart';
-import '../../data/session_data.dart';
-import '../../data/task_data.dart';
 import '../../models/task.dart';
+import '../../providers/course_provider.dart';
+import '../../providers/session_provider.dart';
+import '../../providers/task_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
@@ -11,6 +12,7 @@ import '../../utils/date_formatter.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/course_chip.dart';
+import '../../widgets/empty_state.dart';
 import '../../widgets/priority_badge.dart';
 import '../focus/focus_screen.dart';
 import 'task_form_screen.dart';
@@ -25,54 +27,82 @@ class TaskDetailScreen extends StatefulWidget {
 }
 
 class _TaskDetailScreenState extends State<TaskDetailScreen> {
-  late Task _task;
+  bool _isDeleting = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _task = widget.task;
-  }
-
-  Future<void> _edit() async {
-    await Navigator.push(
+  void _edit(Task task) {
+    Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (context) => TaskFormScreen(task: _task),
+        builder: (context) => TaskFormScreen(task: task),
       ),
     );
-    if (!mounted) return;
-    setState(() {
-      _task = TaskData.findById(_task.id) ?? _task;
-    });
   }
 
-  Future<void> _delete() async {
+  Future<void> _delete(Task task) async {
     final confirmed = await AppDialogs.confirm(
       context,
       title: 'Delete task?',
-      message: '"${_task.title}" will be removed. This cannot be undone.',
+      message: '"${task.title}" will be removed. This cannot be undone.',
     );
     if (!confirmed || !mounted) return;
-    TaskData.tasks.removeWhere((task) => task.id == _task.id);
+    setState(() {
+      _isDeleting = true;
+    });
+    try {
+      await context.read<TaskProvider>().deleteTask(task);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isDeleting = false;
+      });
+      AppDialogs.snack(context, 'Could not delete the task. Try again.');
+      return;
+    }
+    if (!mounted) return;
     AppDialogs.snack(context, 'Task deleted');
     Navigator.pop(context);
   }
 
-  Future<void> _focus() async {
-    await Navigator.push(
+  Future<void> _toggleDone(Task task) async {
+    final isDone = !task.isDone;
+    try {
+      await context.read<TaskProvider>().setDone(task, isDone);
+      if (!mounted) return;
+      AppDialogs.snack(
+        context,
+        isDone ? 'Marked as completed' : 'Marked as pending',
+      );
+    } catch (_) {
+      if (!mounted) return;
+      AppDialogs.snack(context, 'Could not update the task. Try again.');
+    }
+  }
+
+  void _focus(Task task) {
+    Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (context) => FocusScreen(linkedTask: _task),
+        builder: (context) => FocusScreen(linkedTask: task),
       ),
     );
-    if (!mounted) return;
-    setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
-    final course = CourseData.findById(_task.courseId);
-    final sessions = SessionData.forTask(_task.id);
+    final taskProvider = context.watch<TaskProvider>();
+    final latest = taskProvider.findById(widget.task.id);
+    if (latest == null && !taskProvider.isLoading && !_isDeleting) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Task details')),
+        body: const EmptyState(
+          icon: Icons.search_off,
+          message: 'This task no longer exists.',
+        ),
+      );
+    }
+    final task = latest ?? widget.task;
+    final course = context.watch<CourseProvider>().findById(task.courseId);
+    final sessions = context.watch<SessionProvider>().forTask(task.id);
     final minutes = sessions.fold<int>(0, (sum, s) => sum + s.minutes);
 
     return Scaffold(
@@ -82,12 +112,12 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           IconButton(
             tooltip: 'Edit task',
             icon: const Icon(Icons.edit_outlined),
-            onPressed: _edit,
+            onPressed: () => _edit(task),
           ),
           IconButton(
             tooltip: 'Delete task',
             icon: const Icon(Icons.delete_outline),
-            onPressed: _delete,
+            onPressed: () => _delete(task),
           ),
         ],
       ),
@@ -102,14 +132,14 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                 child: CourseChip(course: course),
               ),
               const SizedBox(height: AppSpacing.sm),
-              Text(_task.title, style: AppTextStyles.heading),
+              Text(task.title, style: AppTextStyles.heading),
               const SizedBox(height: AppSpacing.md),
               _InfoRow(
                 icon: Icons.calendar_today_outlined,
                 label: 'Due',
                 child: Text(
-                  '${DateFormatter.fullDate(_task.dueDate)} · '
-                  '${DateFormatter.time(_task.dueDate)}',
+                  '${DateFormatter.fullDate(task.dueDate)} · '
+                  '${DateFormatter.time(task.dueDate)}',
                   style: AppTextStyles.cardTitle,
                 ),
               ),
@@ -118,16 +148,16 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                 label: 'Priority',
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: PriorityBadge(priority: _task.priority),
+                  child: PriorityBadge(priority: task.priority),
                 ),
               ),
               _InfoRow(
                 icon: Icons.check_circle_outline,
                 label: 'Status',
                 child: Text(
-                  _task.isDone ? 'Completed' : 'Pending',
+                  task.isDone ? 'Completed' : 'Pending',
                   style: AppTextStyles.cardTitle.copyWith(
-                    color: _task.isDone ? AppColors.success : AppColors.warning,
+                    color: task.isDone ? AppColors.success : AppColors.warning,
                   ),
                 ),
               ),
@@ -135,7 +165,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                 icon: Icons.notifications_outlined,
                 label: 'Reminder',
                 child: Text(
-                  _task.remindDayBefore ? 'One day before' : 'Off',
+                  task.remindDayBefore ? 'One day before' : 'Off',
                   style: AppTextStyles.cardTitle,
                 ),
               ),
@@ -143,26 +173,22 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
               const Text('NOTES', style: AppTextStyles.label),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                _task.notes.isEmpty ? 'No notes added.' : _task.notes,
-                style: _task.notes.isEmpty
+                task.notes.isEmpty ? 'No notes added.' : task.notes,
+                style: task.notes.isEmpty
                     ? AppTextStyles.bodyMuted
                     : AppTextStyles.body,
               ),
               const SizedBox(height: AppSpacing.lg),
               PrimaryButton(
-                label: _task.isDone ? 'Mark as pending' : 'Mark as completed',
-                icon: _task.isDone ? Icons.undo : Icons.check,
-                onPressed: () {
-                  setState(() {
-                    _task.isDone = !_task.isDone;
-                  });
-                },
+                label: task.isDone ? 'Mark as pending' : 'Mark as completed',
+                icon: task.isDone ? Icons.undo : Icons.check,
+                onPressed: () => _toggleDone(task),
               ),
               const SizedBox(height: AppSpacing.sm),
               SecondaryButton(
                 label: 'Focus on this task',
                 icon: Icons.timer_outlined,
-                onPressed: _focus,
+                onPressed: () => _focus(task),
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
