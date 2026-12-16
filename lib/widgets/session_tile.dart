@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../data/course_data.dart';
 import '../models/study_session.dart';
+import '../providers/course_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
@@ -15,7 +16,7 @@ class SessionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final course = CourseData.findById(session.courseId);
+    final course = context.watch<CourseProvider>().findById(session.courseId);
     final title = [
       course?.code ?? 'General study',
       if (session.taskTitle != null) session.taskTitle!,
