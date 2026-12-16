@@ -52,7 +52,7 @@ University students often manage several courses at once, with deadlines scatter
 
 ## Running the app
 
-**Flutter version used:** Flutter 3.50.0 (stable channel), Dart DART_VERSION
+**Flutter version used:** Flutter 3.50.0 (stable channel), Dart 3.14.0
 
 ```bash
 git clone https://github.com/Javidan57/studyflow.git
