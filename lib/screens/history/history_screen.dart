@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../../data/course_data.dart';
-import '../../data/session_data.dart';
 import '../../models/study_session.dart';
+import '../../providers/course_provider.dart';
+import '../../providers/session_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import '../../utils/date_formatter.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/session_tile.dart';
+import '../../widgets/state_views.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key, this.onSelectTab});
@@ -41,10 +43,27 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_courseId != null && CourseData.findById(_courseId) == null) {
+    final sessionProvider = context.watch<SessionProvider>();
+    final courseProvider = context.watch<CourseProvider>();
+    if (sessionProvider.isLoading) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Study history')),
+        body: const LoadingView(message: 'Loading your study history...'),
+      );
+    }
+    if (sessionProvider.error != null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Study history')),
+        body: ErrorView(
+          message: sessionProvider.error!,
+          onRetry: sessionProvider.retry,
+        ),
+      );
+    }
+    if (_courseId != null && courseProvider.findById(_courseId) == null) {
       _courseId = null;
     }
-    final sessions = SessionData.newestFirst
+    final sessions = sessionProvider.sessions
         .where((s) => _courseId == null || s.courseId == _courseId)
         .toList();
     final days = _lastSevenDays;
@@ -114,7 +133,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     value: null,
                     child: Text('All courses'),
                   ),
-                  for (final course in CourseData.courses)
+                  for (final course in courseProvider.courses)
                     DropdownMenuItem<String?>(
                       value: course.id,
                       child: Text(
