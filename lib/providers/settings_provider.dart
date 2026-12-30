@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../services/settings_service.dart';
+import '../utils/app_constants.dart';
 
 class SettingsProvider extends ChangeNotifier {
   SettingsProvider(this._service);
@@ -27,18 +28,41 @@ class SettingsProvider extends ChangeNotifier {
 
   Future<void> load() async {
     try {
-      _focusMinutes = await _service.readInt(_focusKey) ?? _focusMinutes;
-      _shortBreakMinutes =
-          await _service.readInt(_shortBreakKey) ?? _shortBreakMinutes;
-      _longBreakMinutes =
-          await _service.readInt(_longBreakKey) ?? _longBreakMinutes;
-      _deadlineReminders =
-          await _service.readBool(_remindersKey) ?? _deadlineReminders;
-      _timerAlerts = await _service.readBool(_alertsKey) ?? _timerAlerts;
-      notifyListeners();
-    } catch (error) {
-      debugPrint('Could not load settings: $error');
+      await _readSaved();
+    } catch (_) {
+      // Nothing could be read, so the default values stay in use.
     }
+    notifyListeners();
+  }
+
+  Future<void> _readSaved() async {
+    _focusMinutes = await _readMinutes(
+      _focusKey,
+      _focusMinutes,
+      AppConstants.minFocus,
+      AppConstants.maxFocus,
+    );
+    _shortBreakMinutes = await _readMinutes(
+      _shortBreakKey,
+      _shortBreakMinutes,
+      AppConstants.minShortBreak,
+      AppConstants.maxShortBreak,
+    );
+    _longBreakMinutes = await _readMinutes(
+      _longBreakKey,
+      _longBreakMinutes,
+      AppConstants.minLongBreak,
+      AppConstants.maxLongBreak,
+    );
+    _deadlineReminders =
+        await _service.readBool(_remindersKey) ?? _deadlineReminders;
+    _timerAlerts = await _service.readBool(_alertsKey) ?? _timerAlerts;
+  }
+
+  Future<int> _readMinutes(String key, int fallback, int min, int max) async {
+    final saved = await _service.readInt(key);
+    if (saved == null || saved < min || saved > max) return fallback;
+    return saved;
   }
 
   void setFocusMinutes(int value) {

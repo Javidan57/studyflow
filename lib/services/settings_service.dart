@@ -3,12 +3,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 class SettingsService {
   Future<int?> readInt(String key) async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getInt(key);
+    final value = prefs.get(key);
+    return value is int ? value : null;
   }
 
   Future<bool?> readBool(String key) async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(key);
+    final value = prefs.get(key);
+    return value is bool ? value : null;
   }
 
   Future<void> writeInt(String key, int value) async {
