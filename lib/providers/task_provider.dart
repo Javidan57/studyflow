@@ -75,19 +75,19 @@ class TaskProvider extends ChangeNotifier {
         .length;
   }
 
-  Future<void> addTask(Task task) {
+  Future<bool> addTask(Task task) {
     final uid = _uid;
     if (uid == null) throw StateError('No signed-in user');
     return _service.addTask(uid, task);
   }
 
-  Future<void> updateTask(Task task) => _service.updateTask(task);
+  Future<bool> updateTask(Task task) => _service.updateTask(task);
 
-  Future<void> setDone(Task task, bool isDone) {
+  Future<bool> setDone(Task task, bool isDone) {
     return _service.setDone(task.id, isDone);
   }
 
-  Future<void> deleteTask(Task task) => _service.deleteTask(task.id);
+  Future<bool> deleteTask(Task task) => _service.deleteTask(task.id);
 
   @override
   void dispose() {

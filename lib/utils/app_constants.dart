@@ -4,6 +4,10 @@ class AppConstants {
   static const int sessionsPerRound = 4;
   static const List<String> priorities = ['Low', 'Medium', 'High'];
 
+  static const String savedOffline =
+      'No connection right now. Your change is saved on this device and will '
+      'sync later.';
+
   static const int minFocus = 5;
   static const int maxFocus = 60;
   static const int minShortBreak = 1;

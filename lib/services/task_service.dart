@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/task.dart';
+import 'save_helper.dart';
 
 class TaskService {
   final CollectionReference<Map<String, dynamic>> _tasks =
@@ -17,23 +18,27 @@ class TaskService {
         );
   }
 
-  Future<void> addTask(String uid, Task task) {
-    return _tasks.add({
-      ...task.toMap(),
-      'createdBy': uid,
-      'createdAt': FieldValue.serverTimestamp(),
-    });
+  Future<bool> addTask(String uid, Task task) {
+    return SaveHelper.confirmed(
+      _tasks.add({
+        ...task.toMap(),
+        'createdBy': uid,
+        'createdAt': FieldValue.serverTimestamp(),
+      }),
+    );
   }
 
-  Future<void> updateTask(Task task) {
-    return _tasks.doc(task.id).update(task.toMap());
+  Future<bool> updateTask(Task task) {
+    return SaveHelper.confirmed(_tasks.doc(task.id).update(task.toMap()));
   }
 
-  Future<void> setDone(String taskId, bool isDone) {
-    return _tasks.doc(taskId).update({'isDone': isDone});
+  Future<bool> setDone(String taskId, bool isDone) {
+    return SaveHelper.confirmed(
+      _tasks.doc(taskId).update({'isDone': isDone}),
+    );
   }
 
-  Future<void> deleteTask(String taskId) {
-    return _tasks.doc(taskId).delete();
+  Future<bool> deleteTask(String taskId) {
+    return SaveHelper.confirmed(_tasks.doc(taskId).delete());
   }
 }
