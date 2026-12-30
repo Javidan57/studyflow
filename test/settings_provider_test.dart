@@ -26,5 +26,25 @@ void main() {
       expect(settings.focusMinutes, 25);
       expect(settings.shortBreakMinutes, 5);
     });
+
+    test('remembers the last selected tab', () async {
+      SharedPreferences.setMockInitialValues({});
+      SettingsProvider(SettingsService()).setLastTab(3);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      final reopened = SettingsProvider(SettingsService());
+      await reopened.load();
+
+      expect(reopened.lastTab, 3);
+    });
+
+    test('opens Home when the saved tab does not exist', () async {
+      SharedPreferences.setMockInitialValues({'last_tab': 9});
+      final settings = SettingsProvider(SettingsService());
+
+      await settings.load();
+
+      expect(settings.lastTab, 0);
+    });
   });
 }

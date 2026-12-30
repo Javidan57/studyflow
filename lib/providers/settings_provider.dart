@@ -11,6 +11,8 @@ class SettingsProvider extends ChangeNotifier {
   static const String _longBreakKey = 'long_break_minutes';
   static const String _remindersKey = 'deadline_reminders';
   static const String _alertsKey = 'timer_alerts';
+  static const String _lastTabKey = 'last_tab';
+  static const int _tabCount = 5;
 
   final SettingsService _service;
 
@@ -19,12 +21,16 @@ class SettingsProvider extends ChangeNotifier {
   int _longBreakMinutes = 15;
   bool _deadlineReminders = true;
   bool _timerAlerts = true;
+  int _lastTab = 0;
+  bool _isLoaded = false;
 
   int get focusMinutes => _focusMinutes;
   int get shortBreakMinutes => _shortBreakMinutes;
   int get longBreakMinutes => _longBreakMinutes;
   bool get deadlineReminders => _deadlineReminders;
   bool get timerAlerts => _timerAlerts;
+  int get lastTab => _lastTab;
+  bool get isLoaded => _isLoaded;
 
   Future<void> load() async {
     try {
@@ -32,6 +38,7 @@ class SettingsProvider extends ChangeNotifier {
     } catch (_) {
       // Nothing could be read, so the default values stay in use.
     }
+    _isLoaded = true;
     notifyListeners();
   }
 
@@ -57,6 +64,8 @@ class SettingsProvider extends ChangeNotifier {
     _deadlineReminders =
         await _service.readBool(_remindersKey) ?? _deadlineReminders;
     _timerAlerts = await _service.readBool(_alertsKey) ?? _timerAlerts;
+    final savedTab = await _service.readInt(_lastTabKey) ?? 0;
+    _lastTab = savedTab >= 0 && savedTab < _tabCount ? savedTab : 0;
   }
 
   Future<int> _readMinutes(String key, int fallback, int min, int max) async {
@@ -93,5 +102,10 @@ class SettingsProvider extends ChangeNotifier {
     _timerAlerts = value;
     notifyListeners();
     _service.writeBool(_alertsKey, value);
+  }
+
+  void setLastTab(int index) {
+    _lastTab = index;
+    _service.writeInt(_lastTabKey, index);
   }
 }

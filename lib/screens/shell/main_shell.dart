@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../providers/settings_provider.dart';
 import '../courses/courses_screen.dart';
 import '../focus/focus_screen.dart';
 import '../history/history_screen.dart';
@@ -16,10 +18,17 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   int _index = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    _index = context.read<SettingsProvider>().lastTab;
+  }
+
   void _selectTab(int index) {
     setState(() {
       _index = index;
     });
+    context.read<SettingsProvider>().setLastTab(index);
   }
 
   @override
