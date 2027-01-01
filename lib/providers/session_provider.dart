@@ -76,7 +76,7 @@ class SessionProvider extends ChangeNotifier {
     return _sessions.where((session) => session.taskId == taskId).toList();
   }
 
-  Future<void> addSession(StudySession session) {
+  Future<bool> addSession(StudySession session) {
     final uid = _uid;
     if (uid == null) throw StateError('No signed-in user');
     return _service.addSession(uid, session);
