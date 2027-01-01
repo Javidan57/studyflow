@@ -8,6 +8,7 @@ import '../../providers/task_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../../utils/app_constants.dart';
 import '../../utils/date_formatter.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_dialogs.dart';
@@ -48,8 +49,9 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     setState(() {
       _isDeleting = true;
     });
+    final bool synced;
     try {
-      await context.read<TaskProvider>().deleteTask(task);
+      synced = await context.read<TaskProvider>().deleteTask(task);
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -59,19 +61,20 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       return;
     }
     if (!mounted) return;
-    AppDialogs.snack(context, 'Task deleted');
+    AppDialogs.snack(
+      context,
+      synced ? 'Task deleted' : AppConstants.savedOffline,
+    );
     Navigator.pop(context);
   }
 
   Future<void> _toggleDone(Task task) async {
     final isDone = !task.isDone;
     try {
-      await context.read<TaskProvider>().setDone(task, isDone);
+      final synced = await context.read<TaskProvider>().setDone(task, isDone);
       if (!mounted) return;
-      AppDialogs.snack(
-        context,
-        isDone ? 'Marked as completed' : 'Marked as pending',
-      );
+      final message = isDone ? 'Marked as completed' : 'Marked as pending';
+      AppDialogs.snack(context, synced ? message : AppConstants.savedOffline);
     } catch (_) {
       if (!mounted) return;
       AppDialogs.snack(context, 'Could not update the task. Try again.');

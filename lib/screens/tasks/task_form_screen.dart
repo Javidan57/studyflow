@@ -103,12 +103,11 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
     setState(() {
       _isSaving = true;
     });
+    final bool synced;
     try {
-      if (_isEditing) {
-        await taskProvider.updateTask(task);
-      } else {
-        await taskProvider.addTask(task);
-      }
+      synced = _isEditing
+          ? await taskProvider.updateTask(task)
+          : await taskProvider.addTask(task);
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -121,7 +120,9 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
     await AppDialogs.success(
       context,
       title: _isEditing ? 'Task updated' : 'Task saved',
-      message: '"${task.title}" was saved to $courseCode.',
+      message: synced
+          ? '"${task.title}" was saved to $courseCode.'
+          : AppConstants.savedOffline,
     );
     if (!mounted) return;
     Navigator.pop(context);

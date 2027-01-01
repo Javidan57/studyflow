@@ -8,6 +8,7 @@ import '../../providers/task_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../../utils/app_constants.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/state_views.dart';
@@ -64,12 +65,10 @@ class _TasksScreenState extends State<TasksScreen> {
   Future<void> _toggleDone(Task task, bool? value) async {
     final isDone = value ?? false;
     try {
-      await context.read<TaskProvider>().setDone(task, isDone);
+      final synced = await context.read<TaskProvider>().setDone(task, isDone);
       if (!mounted) return;
-      AppDialogs.snack(
-        context,
-        isDone ? 'Marked as completed' : 'Marked as pending',
-      );
+      final message = isDone ? 'Marked as completed' : 'Marked as pending';
+      AppDialogs.snack(context, synced ? message : AppConstants.savedOffline);
     } catch (_) {
       if (!mounted) return;
       AppDialogs.snack(context, 'Could not update the task. Try again.');
@@ -84,9 +83,12 @@ class _TasksScreenState extends State<TasksScreen> {
     );
     if (!confirmed || !mounted) return;
     try {
-      await context.read<TaskProvider>().deleteTask(task);
+      final synced = await context.read<TaskProvider>().deleteTask(task);
       if (!mounted) return;
-      AppDialogs.snack(context, 'Task deleted');
+      AppDialogs.snack(
+        context,
+        synced ? 'Task deleted' : AppConstants.savedOffline,
+      );
     } catch (_) {
       if (!mounted) return;
       AppDialogs.snack(context, 'Could not delete the task. Try again.');
