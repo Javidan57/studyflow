@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/course.dart';
+import 'save_helper.dart';
 
 class CourseService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
@@ -21,19 +22,23 @@ class CourseService {
     });
   }
 
-  Future<void> addCourse(String uid, Course course) {
-    return _courses.add({
-      ...course.toMap(),
-      'createdBy': uid,
-      'createdAt': FieldValue.serverTimestamp(),
-    });
+  Future<bool> addCourse(String uid, Course course) {
+    return SaveHelper.confirmed(
+      _courses.add({
+        ...course.toMap(),
+        'createdBy': uid,
+        'createdAt': FieldValue.serverTimestamp(),
+      }),
+    );
   }
 
-  Future<void> updateCourse(Course course) {
-    return _courses.doc(course.id).update(course.toMap());
+  Future<bool> updateCourse(Course course) {
+    return SaveHelper.confirmed(
+      _courses.doc(course.id).update(course.toMap()),
+    );
   }
 
-  Future<void> deleteCourse(String uid, String courseId) async {
+  Future<bool> deleteCourse(String uid, String courseId) async {
     final tasks = await _db
         .collection('tasks')
         .where('createdBy', isEqualTo: uid)
@@ -44,6 +49,6 @@ class CourseService {
       batch.delete(doc.reference);
     }
     batch.delete(_courses.doc(courseId));
-    await batch.commit();
+    return SaveHelper.confirmed(batch.commit());
   }
 }
