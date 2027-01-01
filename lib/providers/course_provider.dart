@@ -68,15 +68,15 @@ class CourseProvider extends ChangeNotifier {
     );
   }
 
-  Future<void> addCourse(Course course) {
+  Future<bool> addCourse(Course course) {
     return _service.addCourse(_requireUid(), course);
   }
 
-  Future<void> updateCourse(Course course) {
+  Future<bool> updateCourse(Course course) {
     return _service.updateCourse(course);
   }
 
-  Future<void> deleteCourse(Course course) {
+  Future<bool> deleteCourse(Course course) {
     return _service.deleteCourse(_requireUid(), course.id);
   }
 
