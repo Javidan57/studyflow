@@ -10,6 +10,7 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import '../../utils/app_constants.dart';
 import '../../utils/date_formatter.dart';
+import '../../utils/text_format.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/course_chip.dart';
@@ -195,7 +196,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                '${sessions.length} focus sessions on this task · '
+                '${TextFormat.count(sessions.length, 'focus session')} on this task · '
                 '${DateFormatter.duration(minutes)}',
                 style: AppTextStyles.caption,
                 textAlign: TextAlign.center,

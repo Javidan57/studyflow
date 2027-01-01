@@ -9,6 +9,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import '../../utils/app_constants.dart';
+import '../../utils/text_format.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/state_views.dart';
@@ -221,7 +222,7 @@ class _TasksScreenState extends State<TasksScreen> {
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
-                  '${tasks.length} tasks · sorted by due date',
+                  '${TextFormat.count(tasks.length, 'task')} · sorted by due date',
                   style: AppTextStyles.caption,
                 ),
               ],
