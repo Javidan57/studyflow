@@ -6,6 +6,7 @@ import '../../providers/course_provider.dart';
 import '../../providers/task_provider.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../../utils/app_constants.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/course_card.dart';
 import '../../widgets/empty_state.dart';
@@ -50,9 +51,12 @@ class _CoursesScreenState extends State<CoursesScreen> {
     );
     if (!confirmed || !mounted) return;
     try {
-      await context.read<CourseProvider>().deleteCourse(course);
+      final synced = await context.read<CourseProvider>().deleteCourse(course);
       if (!mounted) return;
-      AppDialogs.snack(context, '${course.code} deleted');
+      AppDialogs.snack(
+        context,
+        synced ? '${course.code} deleted' : AppConstants.savedOffline,
+      );
     } catch (_) {
       if (!mounted) return;
       AppDialogs.snack(context, 'Could not delete ${course.code}. Try again.');
