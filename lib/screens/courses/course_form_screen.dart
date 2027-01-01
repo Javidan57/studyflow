@@ -7,6 +7,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_constants.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_dialogs.dart';
@@ -70,12 +71,11 @@ class _CourseFormScreenState extends State<CourseFormScreen> {
     setState(() {
       _isSaving = true;
     });
+    final bool synced;
     try {
-      if (_isEditing) {
-        await courseProvider.updateCourse(course);
-      } else {
-        await courseProvider.addCourse(course);
-      }
+      synced = _isEditing
+          ? await courseProvider.updateCourse(course)
+          : await courseProvider.addCourse(course);
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -88,7 +88,9 @@ class _CourseFormScreenState extends State<CourseFormScreen> {
     await AppDialogs.success(
       context,
       title: _isEditing ? 'Course updated' : 'Course added',
-      message: '${course.code} · ${course.name} was saved.',
+      message: synced
+          ? '${course.code} · ${course.name} was saved.'
+          : AppConstants.savedOffline,
     );
     if (!mounted) return;
     Navigator.pop(context);
