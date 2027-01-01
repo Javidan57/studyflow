@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'app.dart';
 import 'firebase_options.dart';
+import 'services/notification_service.dart';
 import 'services/sync_service.dart';
 
 Future<void> main() async {
@@ -11,5 +12,7 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
   SyncService.enableOfflineCache();
-  runApp(const StudyFlowApp());
+  final notifications = NotificationService();
+  await notifications.init();
+  runApp(StudyFlowApp(notifications: notifications));
 }

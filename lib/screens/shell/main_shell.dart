@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/settings_provider.dart';
+import '../../services/notification_service.dart';
 import '../../widgets/offline_banner.dart';
 import '../courses/courses_screen.dart';
 import '../focus/focus_screen.dart';
@@ -23,6 +24,7 @@ class _MainShellState extends State<MainShell> {
   void initState() {
     super.initState();
     _index = context.read<SettingsProvider>().lastTab;
+    context.read<NotificationService>().requestPermission();
   }
 
   void _selectTab(int index) {

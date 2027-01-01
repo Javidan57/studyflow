@@ -14,6 +14,7 @@ import 'screens/auth/signup_screen.dart';
 import 'screens/settings/settings_screen.dart';
 import 'services/auth_service.dart';
 import 'services/course_service.dart';
+import 'services/notification_service.dart';
 import 'services/session_service.dart';
 import 'services/settings_service.dart';
 import 'services/sync_service.dart';
@@ -21,12 +22,15 @@ import 'services/task_service.dart';
 import 'theme/app_theme.dart';
 
 class StudyFlowApp extends StatelessWidget {
-  const StudyFlowApp({super.key});
+  const StudyFlowApp({super.key, required this.notifications});
+
+  final NotificationService notifications;
 
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        Provider<NotificationService>.value(value: notifications),
         ChangeNotifierProvider(create: (_) => AppAuthProvider(AuthService())),
         ChangeNotifierProvider(
           create: (_) => SettingsProvider(SettingsService())..load(),
