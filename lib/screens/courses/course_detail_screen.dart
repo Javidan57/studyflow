@@ -9,6 +9,7 @@ import '../../providers/task_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../../utils/app_constants.dart';
 import '../../utils/date_formatter.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/empty_state.dart';
@@ -51,8 +52,9 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
     setState(() {
       _isDeleting = true;
     });
+    final bool synced;
     try {
-      await context.read<CourseProvider>().deleteCourse(course);
+      synced = await context.read<CourseProvider>().deleteCourse(course);
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -62,7 +64,10 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
       return;
     }
     if (!mounted) return;
-    AppDialogs.snack(context, '${course.code} deleted');
+    AppDialogs.snack(
+      context,
+      synced ? '${course.code} deleted' : AppConstants.savedOffline,
+    );
     Navigator.pop(context);
   }
 
@@ -87,12 +92,10 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
   Future<void> _toggleDone(Task task, bool? value) async {
     final isDone = value ?? false;
     try {
-      await context.read<TaskProvider>().setDone(task, isDone);
+      final synced = await context.read<TaskProvider>().setDone(task, isDone);
       if (!mounted) return;
-      AppDialogs.snack(
-        context,
-        isDone ? 'Marked as completed' : 'Marked as pending',
-      );
+      final message = isDone ? 'Marked as completed' : 'Marked as pending';
+      AppDialogs.snack(context, synced ? message : AppConstants.savedOffline);
     } catch (_) {
       if (!mounted) return;
       AppDialogs.snack(context, 'Could not update the task. Try again.');
