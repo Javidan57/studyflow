@@ -14,9 +14,14 @@ class DateFormatter {
     return DateTime(date.year, date.month, date.day);
   }
 
-  static int daysFromToday(DateTime date) {
-    return dayOnly(date).difference(dayOnly(DateTime.now())).inDays;
+  // Uses UTC dates because a local day can have 23 hours when clocks change.
+  static int daysBetween(DateTime from, DateTime to) {
+    final start = DateTime.utc(from.year, from.month, from.day);
+    final end = DateTime.utc(to.year, to.month, to.day);
+    return end.difference(start).inDays;
   }
+
+  static int daysFromToday(DateTime date) => daysBetween(DateTime.now(), date);
 
   static String shortDate(DateTime date) {
     return '${_weekdays[date.weekday - 1]}, ${date.day} ${_months[date.month - 1]}';

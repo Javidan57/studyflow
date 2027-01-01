@@ -26,6 +26,14 @@ void main() {
     expect(DateFormatter.clock(65), '01:05');
   });
 
+  test('daysBetween counts calendar days, not hours', () {
+    final evening = DateTime(2027, 3, 27, 23, 50);
+    final morning = DateTime(2027, 3, 29, 0, 10);
+
+    expect(DateFormatter.daysBetween(evening, morning), 2);
+    expect(DateFormatter.daysBetween(morning, evening), -2);
+  });
+
   test('dueLabel recognizes tomorrow', () {
     final tomorrow = DateTime.now().add(
       const Duration(days: 1),
