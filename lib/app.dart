@@ -6,6 +6,7 @@ import 'providers/auth_provider.dart';
 import 'providers/course_provider.dart';
 import 'providers/session_provider.dart';
 import 'providers/settings_provider.dart';
+import 'providers/sync_provider.dart';
 import 'providers/task_provider.dart';
 import 'screens/auth/auth_gate.dart';
 import 'screens/auth/login_screen.dart';
@@ -15,6 +16,7 @@ import 'services/auth_service.dart';
 import 'services/course_service.dart';
 import 'services/session_service.dart';
 import 'services/settings_service.dart';
+import 'services/sync_service.dart';
 import 'services/task_service.dart';
 import 'theme/app_theme.dart';
 
@@ -40,6 +42,10 @@ class StudyFlowApp extends StatelessWidget {
         ChangeNotifierProxyProvider<AppAuthProvider, SessionProvider>(
           create: (_) => SessionProvider(SessionService()),
           update: (_, auth, sessions) => sessions!..updateUser(auth.uid),
+        ),
+        ChangeNotifierProxyProvider<AppAuthProvider, SyncProvider>(
+          create: (_) => SyncProvider(SyncService()),
+          update: (_, auth, sync) => sync!..updateUser(auth.uid),
         ),
       ],
       child: MaterialApp(
